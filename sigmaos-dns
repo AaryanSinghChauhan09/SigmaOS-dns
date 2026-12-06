@@ -1,0 +1,96 @@
+#!/usr/bin/env bash
+# sigmaos-dns — DNS configuration and diagnostics for SigmaOS.
+# resolvectl/systemd-resolved wrapper: status, current servers, per-link
+# DNS, set global DNS. Inspired by GNOME Settings network DNS panel and
+# Debian's resolvconf tooling.
+#
+# Commands:
+#   sigmaos-dns status            Show resolved status and DNS servers
+#   sigmaos-dns current           Show DNS servers in use right now
+#   sigmaos-dns set IP [IP…]      Set global DNS servers (needs root)
+#   sigmaos-dns reset             Clear global DNS override
+#   sigmaos-dns test DOMAIN       Resolve DOMAIN and show which server answered
+#   -h, --help                    Show this help
+#
+# Exit code: 0 ok, 1 usage error, 2 systemd-resolved missing.
+
+set -u
+PROG="sigmaos-dns"
+RESOLVectl="${SIGMAOS_DNS_RESOLVCTL:-resolvectl}"
+SUDO="${SIGMAOS_SUDO:-sudo}"
+
+usage() {
+    cat <<EOF
+Usage: $PROG <command> [args]
+
+  status          Show systemd-resolved status and DNS servers
+  current         Show DNS servers currently in use
+  set IP [IP…]    Set global DNS (e.g. 1.1.1.1 9.9.9.9) — needs root
+  reset           Clear the global DNS override
+  test DOMAIN     Resolve DOMAIN, show answer + responding server
+  -h, --help      Show this help
+EOF
+}
+
+have_resolved() {
+    command -v "$RESOLVectl" >/dev/null 2>&1 || {
+        echo "$PROG: resolvectl not found — is systemd-resolved running?" >&2
+        return 2
+    }
+}
+
+cmd_status() {
+    have_resolved || return 2
+    "$RESOLVectl" status 2>/dev/null | sed -n '1,40p'
+}
+
+cmd_current() {
+    have_resolved || return 2
+    echo "== Global =="
+    "$RESOLVectl" dns 2>/dev/null | sed 's/^/  /'
+    echo "== Per-link DNS servers =="
+    "$RESOLVectl" status 2>/dev/null | awk '/^Link /{link=$2} /DNS Servers:/{sub(/.*DNS Servers: */,""); gsub(/^ +| +$/,""); if ($0 != "") print "  " link ": " $0}' | head -10
+    echo "== /etc/resolv.conf =="
+    ls -l /etc/resolv.conf 2>/dev/null
+    grep -E '^nameserver' /etc/resolv.conf 2>/dev/null | sed 's/^/  /'
+}
+
+cmd_set() {
+    have_resolved || return 2
+    [[ $# -eq 0 ]] && { echo "Usage: $PROG set IP [IP…]" >&2; return 1; }
+    # Basic IPv4/IPv6 sanity.
+    for ip in "$@"; do
+        [[ "$ip" =~ ^[0-9a-fA-F.:]+$ ]] || { echo "$PROG: invalid address: $ip" >&2; return 1; }
+    done
+    echo "Setting global DNS: $*"
+    "$SUDO" "$RESOLVectl" dns "$@" && echo "Global DNS set (runtime; see 'reset' to clear)."
+}
+
+cmd_reset() {
+    have_resolved || return 2
+    "$SUDO" "$RESOLVectl" revert "$@" 2>/dev/null || "$SUDO" "$RESOLVectl" dns "" 2>/dev/null || true
+    # resolvectl has no 'clear global' verb older versions; reset per-link too.
+    "$SUDO" "$RESOLVectl" revert 2>/dev/null || true
+    echo "DNS overrides cleared."
+}
+
+cmd_test() {
+    have_resolved || return 2
+    local domain="${1:-}"
+    [[ -z "$domain" ]] && { echo "Usage: $PROG test DOMAIN" >&2; return 1; }
+    echo "== resolve $domain =="
+    "$RESOLVectl" query "$domain" 2>&1 | head -10
+    echo
+    echo "== query log (recent) =="
+    "$RESOLVectl" show-cache 2>/dev/null | grep -i "$domain" | head -5 || true
+}
+
+case "${1:-status}" in
+    status)   cmd_status ;;
+    current)  cmd_current ;;
+    set)      shift; cmd_set "$@" ;;
+    reset)    cmd_reset ;;
+    test|query) shift; cmd_test "$@" ;;
+    -h|--help|help) usage; exit 0 ;;
+    *) echo "$PROG: unknown command: $1" >&2; usage >&2; exit 1 ;;
+esac
