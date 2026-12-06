@@ -8,7 +8,9 @@
 #   sigmaos-dns status            Show resolved status and DNS servers
 #   sigmaos-dns current           Show DNS servers in use right now
 #   sigmaos-dns set IP [IP…]      Set global DNS servers (needs root)
+#   sigmaos-dns set --persist IP… Persist global DNS via resolved.conf.d
 #   sigmaos-dns reset             Clear global DNS override
+#   sigmaos-dns flush             Flush DNS caches
 #   sigmaos-dns test DOMAIN       Resolve DOMAIN and show which server answered
 #   -h, --help                    Show this help
 #
@@ -25,8 +27,9 @@ Usage: $PROG <command> [args]
 
   status          Show systemd-resolved status and DNS servers
   current         Show DNS servers currently in use
-  set IP [IP…]    Set global DNS (e.g. 1.1.1.1 9.9.9.9) — needs root
+  set IP [IP…]    Set global DNS (runtime; --persist writes resolved.conf.d)
   reset           Clear the global DNS override
+  flush           Flush DNS caches
   test DOMAIN     Resolve DOMAIN, show answer + responding server
   -h, --help      Show this help
 EOF
@@ -57,18 +60,44 @@ cmd_current() {
 
 cmd_set() {
     have_resolved || return 2
-    [[ $# -eq 0 ]] && { echo "Usage: $PROG set IP [IP…]" >&2; return 1; }
+    local persist=0
+    [[ "${1:-}" == "--persist" ]] && { persist=1; shift; }
+    [[ $# -eq 0 ]] && { echo "Usage: $PROG set [--persist] IP [IP…]" >&2; return 1; }
     # Basic IPv4/IPv6 sanity.
     for ip in "$@"; do
         [[ "$ip" =~ ^[0-9a-fA-F.:]+$ ]] || { echo "$PROG: invalid address: $ip" >&2; return 1; }
     done
-    echo "Setting global DNS: $*"
-    "$SUDO" "$RESOLVectl" dns "$@" && echo "Global DNS set (runtime; see 'reset' to clear)."
+    if [[ "$persist" == 1 ]]; then
+        local dir=/etc/systemd/resolved.conf.d
+        echo "Persisting global DNS: $*"
+        $SUDO mkdir -p "$dir" && $SUDO tee "$dir/99-sigmaos-dns.conf" >/dev/null <<EOF
+[Resolve]
+DNS=$(IFS=' '; echo "$*")
+EOF
+        $SUDO "$RESOLVectl" revert >/dev/null 2>&1
+        $SUDO systemctl reload systemd-resolved 2>/dev/null || $SUDO systemctl restart systemd-resolved
+        echo "Wrote $dir/99-sigmaos-dns.conf — survives reboots. 'reset --persist' removes it."
+    else
+        echo "Setting global DNS (runtime): $*"
+        "$SUDO" "$RESOLVectl" dns "$@" && echo "Global DNS set (runtime; see 'reset' to clear)."
+    fi
+}
+
+cmd_flush() {
+    have_resolved || return 2
+    "$RESOLVectl" flush-caches && echo "DNS caches flushed."
 }
 
 cmd_reset() {
     have_resolved || return 2
-    "$SUDO" "$RESOLVectl" revert "$@" 2>/dev/null || "$SUDO" "$RESOLVectl" dns "" 2>/dev/null || true
+    if [[ "${1:-}" == "--persist" ]]; then
+        $SUDO rm -f /etc/systemd/resolved.conf.d/99-sigmaos-dns.conf && \
+            $SUDO systemctl reload systemd-resolved 2>/dev/null || true
+        echo "Persisted DNS drop-in removed."
+    fi
+    local args=()
+    for a in "$@"; do [[ "$a" != "--persist" ]] && args+=("$a"); done
+    "$SUDO" "$RESOLVectl" revert "${args[@]}" 2>/dev/null || "$SUDO" "$RESOLVectl" dns "" 2>/dev/null || true
     # resolvectl has no 'clear global' verb older versions; reset per-link too.
     "$SUDO" "$RESOLVectl" revert 2>/dev/null || true
     echo "DNS overrides cleared."
@@ -89,7 +118,8 @@ case "${1:-status}" in
     status)   cmd_status ;;
     current)  cmd_current ;;
     set)      shift; cmd_set "$@" ;;
-    reset)    cmd_reset ;;
+    reset)    shift; cmd_reset "$@" ;;
+    flush)    cmd_flush ;;
     test|query) shift; cmd_test "$@" ;;
     -h|--help|help) usage; exit 0 ;;
     *) echo "$PROG: unknown command: $1" >&2; usage >&2; exit 1 ;;
