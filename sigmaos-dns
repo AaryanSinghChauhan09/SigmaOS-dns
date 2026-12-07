@@ -44,7 +44,29 @@ have_resolved() {
 
 cmd_status() {
     have_resolved || return 2
-    "$RESOLVectl" status 2>/dev/null | sed -n '1,40p'
+    if [[ "${1:-}" == "--json" ]]; then
+        "$RESOLVectl" status 2>/dev/null | python3 -c '
+import sys, json, re
+out = {"global": {}}
+link = None
+for line in sys.stdin:
+    s = line.strip()
+    m = re.match(r"^Link (\d+) \(([^)]+)\)$", s)
+    if s == "Global":
+        link = out["global"]; continue
+    if m:
+        link = {"ifindex": int(m.group(1)), "name": m.group(2)}
+        out.setdefault("links", []).append(link); continue
+    if ":" in s and link is not None:
+        k, _, v = s.partition(":")
+        k = k.strip().lower().replace(" ", "_")
+        v = v.strip()
+        link[k] = v.split() if " " in v else v
+print(json.dumps(out))
+' 2>/dev/null || { echo "$PROG: python3 required for status --json" >&2; return 1; }
+    else
+        "$RESOLVectl" status 2>/dev/null | sed -n '1,40p'
+    fi
 }
 
 cmd_current() {
@@ -115,7 +137,7 @@ cmd_test() {
 }
 
 case "${1:-status}" in
-    status)   cmd_status ;;
+    status)   shift; cmd_status "$@" ;;
     current)  cmd_current ;;
     set)      shift; cmd_set "$@" ;;
     reset)    shift; cmd_reset "$@" ;;
