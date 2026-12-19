@@ -1,6 +1,6 @@
 ---
 name: sigmaos-dns-maintenance
-description: Maintain SigmaOS-dns (sigmaos): DNS configuration and diagnostics — resolvectl/systemd-resolved wrapper: status, current servers, global set/reset, test resolution.
+description: "Maintain SigmaOS-dns (sigmaos): DNS configuration and diagnostics — resolvectl/systemd-resolved wrapper: status, current servers, global set/reset, test resolution."
 ---
 
 # SigmaOS-dns Maintenance & Parity Skill
