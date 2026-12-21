@@ -4,7 +4,7 @@ DNS configuration and diagnostics — resolvectl/systemd-resolved wrapper: statu
 
 ## Overview
 
-`SigmaOS-dns` is a SigmaOS component repository. It follows the fleet-wide
+`SigmaOS-dns` — DNS configuration and diagnostics — resolvectl/systemd-resolved wrapper: status, current servers, global set/reset, test resolution. It follows the fleet-wide
 engineering principles: single responsibility, fail-fast errors, secure
 defaults, AAA-tested code, and SigmaOS identity only.
 
