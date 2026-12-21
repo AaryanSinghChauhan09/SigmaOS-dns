@@ -8,11 +8,11 @@ state. Regenerate rather than hand-editing; per-repo truth lives in
 
 - **Component:** SigmaOS-dns
 - **Description:** DNS configuration and diagnostics — resolvectl/systemd-resolved wrapper: status, current servers, global set/reset, test resolution.
-- **Implementation:** Rust crate — 1 source file(s), ~50 LOC + shell tool(s): `sigmaos-dns`
+- **Implementation:** Rust — 1 source file(s), ~50 LOC + 2 shell script(s), ~112 LOC + shell tool(s): `sigmaos-dns`
 - **Language:** rust · **Maturity:** Stable
 - **Tests:** `tests/` present · **CI workflows:** 1
 - **Last commit:** docs(readme): regenerate with extracted CLI usage (2026-12-21)
-- **Working tree:** clean
+- **Working tree:** 1 uncommitted change(s)
 
 ## Connection status
 
