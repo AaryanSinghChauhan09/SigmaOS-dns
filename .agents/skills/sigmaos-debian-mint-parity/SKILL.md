@@ -1,6 +1,6 @@
 ---
 name: sigmaos-debian-mint-parity
-description: Debian trixie and Linux Mint parity rules for SigmaOS-dns (sigmaos, Rust).
+description: Debian trixie and Linux Mint parity rules for SigmaOS-dns (sigmaos, Shell).
 ---
 
 # SigmaOS-dns — Debian & Linux Mint Parity Skill
