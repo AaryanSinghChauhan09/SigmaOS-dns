@@ -2,8 +2,8 @@
 
 - **Description:** DNS configuration and diagnostics — resolvectl/systemd-resolved wrapper: status, current servers, global set/reset, test resolution.
 - **Kind:** system_tool
-- **Language:** Rust · **Maturity:** Stable
-- **Implementation:** Rust crate — 1 source file(s), ~50 non-empty LOC + shell tool(s): `sigmaos-dns`
+- **Language:** shell · **Maturity:** Stable
+- **Implementation:** shell tool(s): `sigmaos-dns`
 - **Tests:** `tests/` present
 - **Provides:** `network_management`
 
@@ -29,10 +29,6 @@ bash -n clean; status/current verified against live systemd-resolved
 ## Quick start
 
 ```sh
-(no build recipe — see AGENTS.md)
-```
-
-```sh
 ./sigmaos-dns --help
 ```
 
@@ -44,7 +40,8 @@ bash -n clean; status/current verified against live systemd-resolved
 ## Build & Test
 
 ```sh
-(no build recipe — see AGENTS.md)
+bash -n sigmaos-dns
+./sigmaos-dns
 ```
 
 ## Agent notes
