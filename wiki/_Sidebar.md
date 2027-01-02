@@ -1,6 +1,7 @@
 ## SigmaOS-dns
 
 - [Home](Home.md)
+- [Development-Plan](Development-Plan.md) — SigmaOS-dns — Development Plan
 - [dns_Wiki](dns_Wiki.md) — SigmaOS-dns Component Wiki
 
 ## Fleet
